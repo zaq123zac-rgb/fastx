@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FASTX Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0612;
+      --card: #14081f;
+      --border: rgba(192, 38, 255, 0.3);
+      --primary: #c026ff;
+      --secondary: #ff2d95;
+      --text: #f8f0ff;
+      --muted: #a78bfa;
+      --success: #34d399;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .login-screen {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh; background: radial-gradient(circle at top, #1a0a2e 0%, #0a0612 70%);
+    }
+    .login-box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 40px; width: 100%; max-width: 400px;
+      box-shadow: 0 20px 60px rgba(192,38,255,0.15);
+    }
+    .login-box h1 {
+      font-size: 28px; font-weight: 700; margin-bottom: 8px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .login-box p { color: var(--muted); margin-bottom: 24px; font-size: 14px; }
+    input, select, button {
+      width: 100%; padding: 14px 16px; border-radius: 12px;
+      border: 1px solid var(--border); background: #1e0a2e;
+      color: var(--text); font-size: 15px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+    button {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border: none; font-weight: 600; cursor: pointer; margin-top: 12px;
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.92; }
+    .small-btn { width: auto; padding: 8px 14px; font-size: 13px; margin: 0 4px; }
+    .danger { background: #7f1d1d; }
+    .success { background: #065f46; }
+
+    .app { display: none; }
+    header {
+      padding: 20px 40px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border); background: rgba(20,8,31,0.8);
+      backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 10;
+    }
+    header h1 { font-size: 22px; font-weight: 700; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 30px 20px; }
+    .grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 24px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px;
+    }
+    .card h2 { font-size: 18px; margin-bottom: 16px; }
+    .form-row { display: flex; gap: 10px; margin-bottom: 12px; }
+    .form-row select, .form-row input { flex: 1; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th { text-align: left; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; padding: 12px 8px; }
+    td { padding: 14px 8px; border-top: 1px solid rgba(192,38,255,0.12); font-size: 14px; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+    .badge.valid { background: rgba(52,211,153,0.15); color: var(--success); }
+    .badge.expired { background: rgba(248,113,113,0.15); color: var(--danger); }
+    .key-code { font-family: ui-monospace, monospace; background: #2a1040; padding: 4px 8px; border-radius: 6px; }
+    #newKeyResult { margin-top: 12px; padding: 12px; background: #2a1040; border-radius: 8px; display: none; }
+    .error { color: var(--danger); font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+
+  <!-- Login -->
+  <div class="login-screen" id="loginScreen">
+    <div class="login-box">
+      <h1>FASTX Admin</h1>
+      <p>แผงจัดการคีย์</p>
+      <input type="password" id="adminPass" placeholder="รหัสแอดมิน" onkeydown="if(event.key==='Enter')login()">
+      <input type="text" id="apiUrl" placeholder="URL เซิร์ฟเวอร์ (ถ้ามี)" style="margin-top:10px;" value="">
+      <button onclick="login()">เข้าสู่ระบบ</button>
+      <div class="error" id="loginError"></div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div class="app" id="app">
+    <header>
+      <h1>FASTX Key Admin</h1>
+      <button class="small-btn" onclick="logout()">ออกจากระบบ</button>
+    </header>
+
+    <div class="container">
+      <div class="grid">
+        <!-- Create -->
+        <div class="card">
+          <h2>สร้างคีย์ใหม่</h2>
+          <div class="form-row">
+            <select id="duration">
+              <option value="6">6 ชั่วโมง</option>
+              <option value="24" selected>1 วัน</option>
+              <option value="72">3 วัน</option>
+              <option value="168">7 วัน</option>
+              <option value="720">30 วัน</option>
+              <option value="0">ไม่หมดอายุ</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <input id="note" placeholder="หมายเหตุ (ชื่อลูกค้า / Discord ฯลฯ)">
+          </div>
+          <button onclick="createKey()">สร้างคีย์</button>
+          <div id="newKeyResult">
+            <div style="font-size:13px; color:var(--muted);">คีย์ใหม่</div>
+            <div id="newKeyText" style="font-size:18px; font-weight:700; margin:6px 0;"></div>
+            <button class="small-btn" onclick="copyKey()">คัดลอก</button>
+          </div>
+        </div>
+
+        <!-- List -->
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h2>รายการคีย์</h2>
+            <button class="small-btn" onclick="loadKeys()">รีเฟรช</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>คีย์</th>
+                  <th>หมายเหตุ</th>
+                  <th>หมดอายุ</th>
+                  <th>สถานะ</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="keysBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let ADMIN = localStorage.getItem('fastx_admin') || '';
+    // เปลี่ยนตรงนี้เป็น URL เซิร์ฟเวอร์จริงเมื่อ host แล้ว
+    const API = localStorage.getItem('fastx_api') || '';
+
+    function login() {
+      ADMIN = document.getElementById('adminPass').value.trim();
+      const apiInput = document.getElementById('apiUrl').value.trim();
+      if (apiInput) {
+        localStorage.setItem('fastx_api', apiInput.replace(/\/$/, ''));
+      }
+      const API = localStorage.getItem('fastx_api') || '';
+      fetch(API + '/api/keys', { headers: { 'x-admin-key': ADMIN } })
+        .then(r => {
+          if (r.ok) {
+            localStorage.setItem('fastx_admin', ADMIN);
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('app').style.display = 'block';
+            loadKeys();
+          } else {
+            document.getElementById('loginError').textContent = 'รหัสผิด';
+          }
+        })
+        .catch(() => document.getElementById('loginError').textContent = 'เชื่อมต่อไม่ได้');
+    }
+
+    function logout() {
+      localStorage.removeItem('fastx_admin');
+      location.reload();
+    }
+
+    function createKey() {
+      const hours = document.getElementById('duration').value;
+      const note = document.getElementById('note').value;
+      fetch(API + '/api/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': ADMIN },
+        body: JSON.stringify({ hours: Number(hours), note })
+      })
+      .then(r => r.json())
+      .then(d => {
+        if (d.key) {
+          document.getElementById('newKeyText').textContent = d.key;
+          document.getElementById('newKeyResult').style.display = 'block';
+          document.getElementById('note').value = '';
+          loadKeys();
+        }
+      });
+    }
+
+    function copyKey() {
+      const key = document.getElementById('newKeyText').textContent;
+      navigator.clipboard.writeText(key);
+      alert('คัดลอกแล้ว');
+    }
+
+    function loadKeys() {
+      fetch(API + '/api/keys', { headers: { 'x-admin-key': ADMIN } })
+        .then(r => r.json())
+        .then(data => {
+          const tbody = document.getElementById('keysBody');
+          tbody.innerHTML = '';
+          if (!data.keys || data.keys.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--muted);">ยังไม่มีคีย์</td></tr>';
+            return;
+          }
+          data.keys.forEach(k => {
+            const expireStr = k.expire ? new Date(k.expire).toLocaleString('th-TH') : 'ไม่หมดอายุ';
+            const isValid = !k.expire || Date.now() < k.expire;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><span class="key-code">${k.key}</span></td>
+              <td>${k.note || '-'}</td>
+              <td>${expireStr}</td>
+              <td><span class="badge ${isValid ? 'valid' : 'expired'}">${isValid ? 'ใช้งานได้' : 'หมดอายุ'}</span></td>
+              <td style="white-space:nowrap;">
+                <button class="small-btn" onclick="extend('${k.key}', 24)">+1วัน</button>
+                <button class="small-btn" onclick="extend('${k.key}', 168)">+7วัน</button>
+                <button class="small-btn danger" onclick="del('${k.key}')">ลบ</button>
+              </td>
+            `;
+            tbody.appendChild(tr);
+          });
+        });
+    }
+
+    function del(key) {
+      if (!confirm('ลบคีย์ ' + key + ' ?')) return;
+      fetch(API + '/api/keys/' + key, { method: 'DELETE', headers: { 'x-admin-key': ADMIN } })
+        .then(() => loadKeys());
+    }
+
+    function extend(key, hours) {
+      fetch(API + '/api/keys/' + key, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': ADMIN },
+        body: JSON.stringify({ hours })
+      }).then(() => loadKeys());
+    }
+
+    // Auto login if saved
+    if (ADMIN) {
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      loadKeys();
+    }
+  </script>
+</body>
+</html>
